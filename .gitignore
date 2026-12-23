@@ -1,0 +1,37 @@
+# Patient data, recordings, imaging and results never go into the repository.
+# Everything in input/ is ignored except its two description files.
+/input/*
+!/input/README.md
+!/input/patient_settings_TEMPLATE.R
+/analysis/data/
+/analysis/output/
+/analysis/r_library/
+/analysis/localization_*/
+/analysis/method_stages/data/
+/analysis/method_stages/output/
+/analysis/method_stages/checks/components/
+/analysis/method_stages/checks/*.csv
+*.csv
+*.xlsx
+*.xls
+*.docx
+*.pptx
+*.pdf
+*.png
+*.tiff
+*.html
+*.rds
+*.RData
+*.h5
+*.edf
+*.nii
+*.nii.gz
+*.mgz
+*.fif
+.Rhistory
+.Rproj.user/
+Rplots.pdf
+__pycache__/
+.DS_Store
+.env
+.Renviron
