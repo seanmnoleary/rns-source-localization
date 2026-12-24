@@ -44,7 +44,7 @@ available, component tables that do not exist yet are rebuilt first, which takes
 | `R/00_prepare_inputs.R` | Reads the workbook and maps, writes deidentified tables |
 | `R/01_distances.R` | Distance from the consensus peak to the RNS leads at each visit: nearest contact for lead-to-lead programming, mean of the distances to all active contacts for unipolar and bipolar programming |
 | `R/02_models.R` | Analysis set with the carry-forward rule, covariate models, and the models drawn in Figure 5 |
-| `R/03_outcome_models.R` | 5-year visit, all years and time-varying models; the same models in recorded visits only, in visits with the device active, with per-hemisphere foci, and with the visits after battery depletion added back |
+| `R/03_outcome_models.R` | 5-year visit, all years and time-varying models; the same models in recorded visits only, in visits with the device active, and with per-hemisphere foci |
 | `R/04_primary_model.R` | Seizure frequency, response, super-response and the 5-year visit in recorded visits with the device active |
 | `R/05_figures.R`, `R/06_tables.R` | Figures 1 to 5, Supplementary Figures 3 and 9, and all tables |
 | `R/07_all_maps_figure.R` | Supplementary Figure 8 |
