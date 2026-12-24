@@ -15,8 +15,7 @@
 #     point of the source grid, the grey background of the 2D figures). The grid is
 #     bounded by the inner skull, so maps and contacts can lie outside the pial mesh.
 #     Set show_source_volume = FALSE to leave these out.
-#   * the consensus viewer shows the voxel-wise minimum across seizures; maps in
-#     RNS_MAPS_UPDATE_DIR replace those of the same patient in out_base
+#   * the consensus viewer shows the voxel-wise minimum across seizures
 #
 # Usage (after ICA_Patient_Analysis.R has run):
 #
@@ -399,15 +398,9 @@ viewer_from_results <- function(
     threshold = 0.5, threshold_mode = "quantile",
     include_top_mask = FALSE, open = FALSE, out_html = NULL,
     surface_types = c("pial"), extra_volumes = NULL,
-    leads_path = NULL, rns_radius = 2, show_source_volume = TRUE,
-    # maps found here replace those in out_base for the same patient
-    update_base = Sys.getenv("RNS_MAPS_UPDATE_DIR", file.path(dirname(out_base), "source_maps_update"))
+    leads_path = NULL, rns_radius = 2, show_source_volume = TRUE
 ) {
   html_base <- out_base; rr <- NULL
-  if (!is.null(update_base) && dir.exists(file.path(update_base, subject_code))) {
-    out_base <- update_base
-    logp("[3D] %s | replacement maps read from %s", subject_code, update_base)
-  }
   fs <- .viewer_fs_dir(raw_base, subject_code)
   if (is.null(fs)) stop("No FreeSurfer subject found for ", subject_code, " under ", raw_base)
 
