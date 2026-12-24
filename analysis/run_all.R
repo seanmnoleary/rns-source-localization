@@ -4,7 +4,7 @@
 # It does not repeat the source localization; see ../localization/ for that.
 #
 #   R/00_prepare_inputs.R   workbook + source maps -> data/ (deidentified)
-#   R/01_distances.R        source-map peak to nearest RNS contact, per focus and year
+#   R/01_distances.R        source-map peak to RNS leads by programming mode, per focus and year
 #   R/02_models.R           analysis set, covariate models (Supplementary Table 1), models drawn in Figure 5
 #   R/03_outcome_models.R   main analysis: 5-year visit, all years, time-varying, sensitivity analyses
 #   R/04_primary_model.R    analyses in device-active visits (Supplementary Table 3)
@@ -17,7 +17,7 @@ if (length(f)) setwd(dirname(normalizePath(sub("^--file=", "", f[1]))))
 stopifnot(file.exists(file.path("R", "config.R")))
 source(file.path("R", "packages.R"))
 # results are written to a temporary folder and copied into output/ at the end, once every step has worked
-tmp <- tempfile("rns_v5_"); dir.create(tmp); Sys.setenv(RNS_OUTPUT_DIR = tmp, RNS_METHOD_FIG_DIR = file.path(tmp, "method_stages"))
+tmp <- tempfile("rns_analysis_"); dir.create(tmp); Sys.setenv(RNS_OUTPUT_DIR = tmp, RNS_METHOD_FIG_DIR = file.path(tmp, "method_stages"))
 source(file.path("R", "config.R"))
 step <- function(script, ..., quiet = FALSE) {
   cat("\n==========", script, paste(..., collapse = " "), "==========\n")
