@@ -12,8 +12,7 @@ Patients are identified by study codes: `PTRNS` followed by two digits. A focus 
 | `rave_data/` | RAVE root with `data_dir/` (project `RNS_Study`) and `raw_dir/` | `RNS_RAVE_ROOT` |
 | `outcomes.xlsx` | Outcome workbook, sheet `Full 4 stats` | `RNS_WORKBOOK`, `RNS_WORKBOOK_SHEET` |
 | `source_localization/` | Output of `localization/ICA_Patient_Analysis.R` | `RNS_SOURCE_MAPS_DIR` |
-| `source_localization/outcome_analysis/` | Two tables described below | `RNS_SOURCE_LOC_DIR` |
-| `source_maps_update/` | Optional: maps that replace those of the same patient in `source_localization/`, same layout | `RNS_MAPS_UPDATE_DIR` |
+| `source_localization/outcome_analysis/` | RNS contact coordinates, described below | `RNS_SOURCE_LOC_DIR` |
 | `views_with_source_volume/` | Output of `brain_views/views_with_source_volume.py` | `RNS_VIEWS_DIR` |
 | `cache_volume/` | Head-model cache, written by the localization | `RNS_CACHE_DIR` |
 
@@ -38,15 +37,13 @@ One row per focus and follow-up year. Column names must match exactly, including
 - `% reduction` is a fraction (0.5 is a 50% reduction). `Response?` and `Super Response?` are `yes` or `no`.
 - `mean monthly sz over three months` holds a number, or text for a missing year: `Recency` for a year not yet reached, or a note
   containing `deceased`, `RNS off` or `battery died`.
+- `Stim Pattern` is `lead-lead`, `unipole` or `bipole` (the programming at that visit, which sets how distance is measured), and empty
+  for a year not yet reached.
 - Columns named `Name`, `MRN` and `RNS Date` are dropped when the workbook is read and are never written to `analysis/data/`.
 
-## Tables in `outcome_analysis/`
+## RNS contact coordinates
 
-| File | Columns used |
-|---|---|
-| `rns_lead_coordinates_resolved.csv` | `subject_code`, `contact` (1-8), `x_tkr`, `y_tkr`, `z_tkr` (FreeSurfer surface RAS, mm), `FSLabel` |
-| `subject_proximity_outcome.csv` | `subject_code`, `n_seizures`, `mean_pairwise_spearman`, `peak_x_tkr`, `peak_y_tkr`, `peak_z_tkr`, `peak_to_lead_mm` |
+`outcome_analysis/rns_lead_coordinates_resolved.csv` has one row per RNS contact: `subject_code`, `contact` (1-8), `x_tkr`, `y_tkr`, `z_tkr`
+(the patient's own FreeSurfer surface RAS, mm) and `FSLabel`. The code that writes this table is not included.
 
-The code that writes these two tables is not included. The first holds the RNS contact coordinates in the
-patient's own FreeSurfer space. The second holds the consensus peak, also in `subject_summary_ALL_SEIZURES_VOLUME.csv`, and its distance
-to the nearest contact.
+The consensus peaks come from `subject_summary_ALL_SEIZURES_VOLUME.csv`, which the localization writes.
