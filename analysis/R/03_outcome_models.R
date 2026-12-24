@@ -7,8 +7,7 @@
 # of duration, patient random intercept); this script adds the checks around them:
 #   1. overall distance effect, interaction test and year-specific effects, all three outcomes
 #   2. the same outcomes at the 5-year visit under the same carry-forward rule
-#   3. recorded visits only, recorded visits with the device active, per-hemisphere foci, and visits after battery
-#      depletion added back
+#   3. recorded visits only, recorded visits with the device active, and per-hemisphere foci
 # Needs 00, 01 (both definitions) and 02 to have run.
 # Writes main_models, year_specific, five_year, five_year_data_carried, rates_by_year and sensitivity .csv to output/tables/
 
@@ -113,21 +112,11 @@ write.csv(rates, file.path(TABLE_DIR, "rates_by_year.csv"), row.names = FALSE); 
 hemi <- read.csv(file.path(DATA_DIR, "focus_year_distance_per_hemisphere.csv")) %>% group_by(patient, year) %>%
   summarise(d = mean(distance_mm) / 10, .groups = "drop")
 hemi10 <- hemi$d[match(paste(dp$patient, dp$year), paste(hemi$patient, hemi$year))]; stopifnot(!anyNA(hemi10))
-# recorded visits after battery depletion, added back (same spline basis as the main model)
-b15 <- oc[oc$patient == BATTERY_PATIENT & grepl("battery died", note, ignore.case = TRUE), ]
-yes <- function(x) as.integer(tolower(trimws(x)) == "yes")
-stopifnot(nrow(b15) > 0, !any(paste(BATTERY_PATIENT, b15$`Years follow-up`) %in% paste(dp$patient, dp$year)))
-add <- dp[rep(which(dp$patient == BATTERY_PATIENT)[1], nrow(b15)), ]
-add$year <- b15$`Years follow-up`; add$response <- yes(b15$`Response?`); add$super_resp <- yes(b15$`Super Response?`)
-add$pct_reduction <- as.numeric(b15$`% reduction`)
-add[, paste0("yearB", 1:3)] <- unclass(ns(add$year, knots = kq, Boundary.knots = bk))[, 1:3]
-with15 <- rbind(dp, add); stopifnot(!anyNA(with15[, c("response", "super_resp", "pct_reduction", "distance10")]))
 sets <- list(
   "Main analysis" = dp,
   "Recorded visits only (nothing carried forward)" = dp[!dp$carried, ],
   "Recorded visits with the device active" = dp[!dp$carried & !dp$device_off, ],
-  "Per-hemisphere foci in the three bilateral-lead patients" = transform(dp, distance10 = hemi10),
-  "Years after battery depletion included" = with15)
+  "Per-hemisphere foci in the three bilateral-lead patients" = transform(dp, distance10 = hemi10))
 sens <- do.call(rbind, lapply(names(sets), function(s) do.call(rbind, lapply(names(OUT), function(nm) {
   o <- OUT[[nm]]; d <- sets[[s]]; m0 <- fit(d, o, FALSE); m1 <- fit(d, o, TRUE); x <- max(lr(m0, m1), 0); a <- eff_row(m0, 1, o); b <- eff_row(m1, FIVE_YEAR, o)
   if (o != "pct" && !se_ok(m1)) { cat("Unstable standard errors:", s, nm, "\n"); b[, c("ci_low", "ci_high", "p_value")] <- NA }

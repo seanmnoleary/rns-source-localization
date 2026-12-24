@@ -19,7 +19,7 @@ SOURCE_MAPS_DIR <- Sys.getenv("RNS_SOURCE_MAPS_DIR", dirname(SOURCE_LOC_DIR))
 VIEWS_DIR <- Sys.getenv("RNS_VIEWS_DIR", file.path(INPUT_DIR, "views_with_source_volume"))
 source(file.path("R", "maps.R")); MAPS <- maps_setup(".")
 
-# Patient-specific settings: which patients have bilateral leads, and whose battery was depleted.
+# Patient-specific settings: which patients have bilateral leads.
 # The file is not in the repository; copy input/patient_settings_TEMPLATE.R and fill it in.
 source(file.path(INPUT_DIR, "patient_settings.R"))
 
@@ -49,8 +49,7 @@ SUPP_DIR    <- file.path(OUTPUT_DIR, "supplement")    # Supporting Information
 for (d in c(DATA_DIR, TABLE_DIR, FIGURE_DIR, PANEL_DIR, SUPP_DIR)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
 
 # Carry-forward rule (02_models.R): every missing year carries the last observation forward except years after death and
-# years not yet reached ("Recency"). Visits recorded after the battery was depleted are dropped (132 patient-years) and
-# added back in a sensitivity analysis.
+# years not yet reached ("Recency"). Visits recorded after the battery was depleted are dropped (132 patient-years).
 
 # Five-year visit
 FIVE_YEAR <- 5
