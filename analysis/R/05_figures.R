@@ -7,7 +7,7 @@
 #              percent reduction): A-C rates in the analysis set; D-F time-varying models
 #   Figure 4   5-year visit: A distance by response; B by super-response; C vs percent reduction
 #   Figure S9  agreement between seizure maps
-#   Figure S3  distance by measurement mode, and this study's distance
+#   Figure S3  distance by programming mode
 #
 # Output: output/figures/Figure<N>.pdf / .png / .tiff   assembled figures, 7.2 in wide
 #         output/figures/panels/Fig<N>_<letter>_<name>.pdf / .png   every panel on its own
@@ -150,7 +150,7 @@ wf <- data.frame(
            "Consensus across seizures\n(voxel-wise minimum)",
            "Source volumes\nper seizure and per patient",
            "Source-localized SOZ:\nmaximum of the patient-level\nconsensus map",
-           "Source-localized SOZ-to-lead\ndistance: peak to nearest\nRNS contact",
+           "Source-localized SOZ-to-lead\ndistance: mean to active contacts,\nor nearest contact if lead-to-lead",
            "Response, super-response and\n% seizure reduction: 5 years,\nall years and time-varying"))
 wf$x <- match(wf$col, unique(wf$col)); wf$y <- 5 - wf$row
 fills <- c("Inputs" = "#BFD7EA", "Processing" = "#CFE8C9", "Source imaging" = "#F3CFE0", "Outputs and analysis" = "#F9D9B5")
@@ -228,12 +228,12 @@ fig3 <- wrap_plots(f3, ncol = 4) / key_plot() + plot_layout(heights = c(1.2 * ce
 save_figure(fig3, "Figure3", 7.2, 1.2 * ceiling(length(f3) / 4) + 0.4)
 
 ## 6. Figure 5: outcome over follow-up by distance tertile ---------------------------------
-# Tertiles of the per-patient SOZ-to-nearest-contact distance. Analysis set of 03_outcome_models.R
+# Tertiles of each patient's mean SOZ-to-lead distance over the analyzed visits. Analysis set of 03_outcome_models.R
 # (last observation carried forward except after death or before the year is reached). Top row:
 # rates in that set. Bottom row: predictions of the time-varying models (no new model is fitted).
-tvm <- readRDS(file.path(TABLE_DIR, "models_consensus.rds")); dp <- readRDS(file.path(TABLE_DIR, "v5_analysis_set.rds"))
-main5 <- read.csv(file.path(TABLE_DIR, "v5_main_models.csv"))
-pdist <- dp %>% distinct(patient, distance10) %>% transmute(patient, distance_mm = 10 * distance10)
+tvm <- readRDS(file.path(TABLE_DIR, "models_consensus.rds")); dp <- readRDS(file.path(TABLE_DIR, "analysis_set.rds"))
+main5 <- read.csv(file.path(TABLE_DIR, "main_models.csv"))
+pdist <- dp %>% group_by(patient) %>% summarise(distance_mm = 10 * mean(distance10), .groups = "drop")
 cuts <- quantile(pdist$distance_mm, c(1/3, 2/3))
 TERT <- c("Lower tertile (closest)", "Middle tertile", "Upper tertile (farthest)")
 tert <- function(d) factor(TERT[findInterval(d, cuts, rightmost.closed = FALSE) + 1], levels = TERT)
@@ -251,7 +251,7 @@ ref90 <- geom_hline(yintercept = 90, linetype = "dashed", colour = "#1F2A5A", li
 
 oy <- dp %>% left_join(pdist[, c("patient", "tertile")], by = "patient") %>% group_by(tertile, year) %>%
   summarise(resp = 100 * mean(response), sup = 100 * mean(super_resp), pct = 100 * mean(pct_reduction), n = n(), .groups = "drop")
-write.csv(oy, file.path(TABLE_DIR, "v5_rates_by_tertile_year.csv"), row.names = FALSE)
+write.csv(oy, file.path(TABLE_DIR, "rates_by_tertile_year.csv"), row.names = FALSE)
 YLAB <- c(resp = "% clinical response\n(≥50% seizure reduction)", sup = "% super-response\n(≥90% seizure reduction)",
           pct = "% seizure reduction\nvs pre-implant baseline")
 obs_panel <- function(v, ttl) {
@@ -302,7 +302,7 @@ pred_panel <- function(pg, v, ttl) {
     coord_cartesian(ylim = c(0, 100)) + labs(title = ttl, x = "Duration of follow-up (years)", y = YLAB[[v]]) + theme_mw()
 }
 # no confidence band where 03_outcome_models.R found the yearly standard errors unstable
-yr5 <- read.csv(file.path(TABLE_DIR, "v5_year_specific.csv"))
+yr5 <- read.csv(file.path(TABLE_DIR, "year_specific.csv"))
 band <- function(p, o) if (anyNA(yr5$ci_low[yr5$outcome == o])) transform(p, lo = NA_real_, hi = NA_real_) else p
 p_int <- function(o) fmt_p(main5$interaction_p[main5$outcome == o])
 p4d <- pred_panel(band(tv_pred(tvm$m_response_int), "Response"), "resp", sprintf("Predicted response\n(distance × duration %s)", p_int("Response")))
@@ -317,7 +317,7 @@ fig4 <- (p4a + labs(tag = "A") + theme(legend.position = "bottom")) + (p4b + lab
 save_figure(fig4, "Figure5", 7.2, 5.4)
 
 ## 7. Figure 4: the 5-year visit, same carry-forward rule -------------------------------------
-v5 <- read.csv(file.path(TABLE_DIR, "v5_five_year.csv")); f5 <- read.csv(file.path(TABLE_DIR, "v5_five_year_data.csv"))
+v5 <- read.csv(file.path(TABLE_DIR, "five_year.csv")); f5 <- read.csv(file.path(TABLE_DIR, "five_year_data_carried.csv"))
 f5$pct <- 100 * f5$pct_reduction
 COL_YN <- c(No = "#E07A6F", Yes = "#1C9C9C")
 box5 <- function(v, o, ttl) {
@@ -326,7 +326,7 @@ box5 <- function(v, o, ttl) {
     geom_point(aes(colour = g), position = position_jitter(width = 0.08, height = 0, seed = 1), size = 1.6) +
     scale_fill_manual(values = COL_YN, guide = "none") + scale_colour_manual(values = COL_YN, guide = "none") +
     labs(title = ttl, subtitle = sprintf("Median %.1f (yes) vs %.1f mm (no)\nWilcoxon %s (n = %d vs %d)", r$yes, r$no, fmt_p(r$p_value), r$n_yes, r$n_no),
-         x = paste(o, "at 5 years"), y = "Source-localized SOZ to nearest\nRNS contact (mm)") + theme_ms()
+         x = paste(o, "at 5 years"), y = "Source-localized SOZ-to-lead\ndistance (mm)") + theme_ms()
 }
 p5a <- box5("response", "Response", "Response (≥50% reduction)")
 p5b <- box5("super_resp", "Super-response", "Super-response (≥90% reduction)")
@@ -340,7 +340,7 @@ p5c <- ggplot(f5, aes(mm, pct)) +
   scale_y_continuous(expand = expansion(mult = c(0.05, 0.12))) +
   labs(title = "Percent seizure reduction", subtitle = sprintf("Spearman ρ = %.2f (95%% CI %.2f to %.2f)\n%s, n = %d patients",
        r5$estimate, r5$ci_low, r5$ci_high, fmt_p(r5$p_value), r5$n),
-       x = "Source-localized SOZ to nearest\nRNS contact (mm)", y = "Seizure reduction at 5 years (%)") + theme_ms()
+       x = "Source-localized SOZ-to-lead\ndistance (mm)", y = "Seizure reduction at 5 years (%)") + theme_ms()
 save_panel(p5a, "Fig4_A_distance_by_response", 2.4, 2.7, "5-year distance by response")
 save_panel(p5b, "Fig4_B_distance_by_super_response", 2.4, 2.7, "5-year distance by super-response")
 save_panel(p5c, "Fig4_C_distance_vs_reduction", 2.4, 2.7, "5-year distance vs percent seizure reduction")
@@ -362,21 +362,13 @@ save_panel(ps1, "FigS1_A_seizure_agreement", 3.5, 3.0, "Seizure-to-seizure map a
 ggsave(file.path(SUPP_DIR, "FigureS9.png"), ps1, width = 3.5, height = 3.0, dpi = 300, bg = "white")
 ggsave(file.path(SUPP_DIR, "FigureS9.pdf"), ps1, width = 3.5, height = 3.0, device = PDF_DEV, bg = "white")
 
-## 9. Figure S3: distance by measurement mode ------------------------------------------
-# Distance recorded in the outcome workbook: mean of all active contacts under unipolar or bipolar
-# programming, nearest active contact under lead-to-lead; one point = focus mean within mode.
-au <- read.csv(file.path(DATA_DIR, "outcomes_long.csv"), check.names = FALSE) %>%
-  transmute(focus = as.character(ID), stim_pattern = `Stim Pattern`, workbook_mm = suppressWarnings(as.numeric(
-    `Eucledian distance (mean to all for mono/bi. Closest for lead to lead) active contacts`))) %>%
-  filter(!is.na(stim_pattern), is.finite(workbook_mm)) %>%
-  mutate(mode = ifelse(tolower(stim_pattern) == "lead-lead", "Lead-to-lead", "Unipolar/bipolar"))
-s2 <- bind_rows(
-  au %>% group_by(mode, focus) %>% summarise(distance = mean(workbook_mm), .groups = "drop"),
-  pdist %>% transmute(mode = "This study", focus = patient, distance = distance_mm))
-s2$mode <- factor(s2$mode, levels = c("Unipolar/bipolar", "Lead-to-lead", "This study"))
-lab_s2 <- c("Unipolar/bipolar" = "Unipolar/bipolar distance\nmean distance to all active contacts",
-            "Lead-to-lead" = "Lead-to-lead distance\ndistance to nearest active contact",
-            "This study" = "This study\nsource-localized SOZ to nearest RNS contact")
+## 9. Figure S3: distance by programming mode ------------------------------------------
+# Analyzed visits only: the distance used in the models, averaged within each patient over the visits in that mode.
+s2 <- dp %>% transmute(focus = patient, distance = 10 * distance10, mode = ifelse(stim_pattern == "lead-lead", "Lead-to-lead", "Unipolar/bipolar")) %>%
+  group_by(mode, focus) %>% summarise(distance = mean(distance), .groups = "drop")
+write.csv(s2, file.path(TABLE_DIR, "distance_by_mode.csv"), row.names = FALSE)
+s2$mode <- factor(s2$mode, levels = c("Unipolar/bipolar", "Lead-to-lead"))
+lab_s2 <- c("Unipolar/bipolar" = "Unipolar/bipolar distance\nmean distance to all active contacts", "Lead-to-lead" = "Lead-to-lead distance\ndistance to nearest contact")
 med_s2 <- s2 %>% group_by(mode) %>% summarise(m = median(distance), n = n(), .groups = "drop")
 ps2 <- ggplot(s2, aes(x = 0, y = distance)) +
   geom_hline(data = med_s2, aes(yintercept = m), linetype = "dashed", colour = "#3B4A7A", linewidth = 0.35) +
@@ -387,17 +379,13 @@ ps2 <- ggplot(s2, aes(x = 0, y = distance)) +
   facet_wrap(~ mode, nrow = 1, labeller = as_labeller(lab_s2)) +
   scale_x_continuous(breaks = NULL, limits = c(-0.4, 0.4)) +
   scale_y_continuous(breaks = seq(0, 100, 10)) +
-  labs(x = NULL, y = "Contact to source-localized SOZ distance (mm)\n(focus mean within measurement mode; dashed lines: group medians)") +
+  labs(x = NULL, y = "Contact to source-localized SOZ distance (mm)\n(patient mean within programming mode; dashed lines: group medians)") +
   theme_gray(base_size = 7, base_family = FONT) +
   theme(strip.text = element_text(size = 7, face = "bold", lineheight = 1.1), panel.grid.minor = element_blank())
-save_panel(ps2, "FigS2_A_distance_by_mode", 7.2, 3.6, "Distance by measurement mode vs nearest-contact distance")
-# Methods: FigureS3
-# 1. Unipolar/bipolar and lead-to-lead: distances recorded in the outcome workbook (mean of all active contacts under unipolar or
-#    bipolar programming, nearest active contact under lead-to-lead), averaged within each focus and measurement mode over its annual visits.
-# 2. This study: one distance per patient, consensus SOZ peak to the nearest RNS contact (all contacts).
-# 3. Box = median and quartiles; dashed line = group median.
-ggsave(file.path(SUPP_DIR, "FigureS3.png"), ps2, width = 7.2, height = 3.6, dpi = 300, bg = "white")
-ggsave(file.path(SUPP_DIR, "FigureS3.pdf"), ps2, width = 7.2, height = 3.6, device = PDF_DEV, bg = "white")
+save_panel(ps2, "FigS2_A_distance_by_mode", 5.2, 3.6, "Distance by programming mode")
+# Box = median and quartiles; dashed line = group median.
+ggsave(file.path(SUPP_DIR, "FigureS3.png"), ps2, width = 5.2, height = 3.6, dpi = 300, bg = "white")
+ggsave(file.path(SUPP_DIR, "FigureS3.pdf"), ps2, width = 5.2, height = 3.6, device = PDF_DEV, bg = "white")
 
 write.csv(do.call(rbind, panel_log), file.path(FIGURE_DIR, "panel_index.csv"), row.names = FALSE)
 graphics.off()

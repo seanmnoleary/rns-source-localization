@@ -18,14 +18,11 @@ contacts <- leads %>%
 write.csv(contacts, file.path(DATA_DIR, "rns_contacts.csv"), row.names = FALSE)
 
 ## 3. Source-map peaks, one row per focus ------------------------------------
-cons <- read.csv(file.path(SOURCE_LOC_DIR, "subject_proximity_outcome.csv"))
-# Patients with replacement maps (MAPS$updated, see maps.R): peak, seizures and agreement come from those maps
+# peak, seizures and agreement of every patient come from the consensus maps
 nearest_mm <- function(p, xyz) { q <- contacts[contacts$patient == p, ]; min(sqrt((q$x - xyz[1])^2 + (q$y - xyz[2])^2 + (q$z - xyz[3])^2)) }
-upd <- MAPS$rows("subject_summary_ALL_SEIZURES_VOLUME.csv")
-for (p in MAPS$updated) { i <- which(cons$subject_code == p); u <- upd[upd$subject_code == p, ]; stopifnot(length(i) == 1, nrow(u) == 1, u$consensus_method == "min")
-  k <- c("n_seizures", "mean_pairwise_spearman", "peak_x_tkr", "peak_y_tkr", "peak_z_tkr"); cons[i, k] <- u[, k]
-  cons$peak_to_lead_mm[i] <- nearest_mm(p, unlist(u[, c("peak_x_tkr", "peak_y_tkr", "peak_z_tkr")])) }
-if (length(MAPS$updated)) cat("Corrected maps used for:", MAPS$updated, "\n")
+cons <- MAPS$rows("subject_summary_ALL_SEIZURES_VOLUME.csv"); cons <- cons[order(cons$subject_code), ]
+stopifnot(setequal(cons$subject_code, contacts$patient), !anyDuplicated(cons$subject_code), cons$consensus_method == "min")
+cons$peak_to_lead_mm <- vapply(seq_len(nrow(cons)), function(i) nearest_mm(cons$subject_code[i], unlist(cons[i, c("peak_x_tkr", "peak_y_tkr", "peak_z_tkr")])), 0)
 # "consensus" rows: one per patient (used by both definitions);
 # "per_hemisphere" rows: one per hemisphere for PER_HEMISPHERE_PATIENTS
 peaks <- cons %>%

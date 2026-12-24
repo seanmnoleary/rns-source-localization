@@ -10,7 +10,7 @@
 #   3. recorded visits only, recorded visits with the device active, per-hemisphere foci, and visits after battery
 #      depletion added back
 # Needs 00, 01 (both definitions) and 02 to have run.
-# Writes output/tables/v5_*.csv
+# Writes main_models, year_specific, five_year, five_year_data_carried, rates_by_year and sensitivity .csv to output/tables/
 
 suppressPackageStartupMessages({ library(dplyr); library(lme4); library(splines) })
 source(file.path("R", "config.R"))
@@ -79,8 +79,8 @@ for (nm in names(OUT)) {
 }
 main <- do.call(rbind, main); yearly <- do.call(rbind, yearly)
 
-write.csv(main, file.path(TABLE_DIR, "v5_main_models.csv"), row.names = FALSE)
-write.csv(yearly, file.path(TABLE_DIR, "v5_year_specific.csv"), row.names = FALSE)
+write.csv(main, file.path(TABLE_DIR, "main_models.csv"), row.names = FALSE)
+write.csv(yearly, file.path(TABLE_DIR, "year_specific.csv"), row.names = FALSE)
 cat("\nMain models:\n"); print(main, digits = 3, row.names = FALSE)
 cat("\nYear-specific effects:\n"); print(yearly, digits = 3, row.names = FALSE)
 
@@ -98,19 +98,21 @@ five <- rbind(grp("response", "Response"), grp("super_resp", "Super-response"),
              estimate = r, ci_low = ci[1], ci_high = ci[2], p_value = ct$p.value))
 loo <- sapply(y5$patient, function(q) { z <- y5[y5$patient != q, ]; cor(z$mm, z$pct_reduction, method = "spearman") })
 five$leave_one_out_min <- c(NA, NA, min(loo)); five$leave_one_out_max <- c(NA, NA, max(loo))
-write.csv(five, file.path(TABLE_DIR, "v5_five_year.csv"), row.names = FALSE)
+write.csv(five, file.path(TABLE_DIR, "five_year.csv"), row.names = FALSE)
 write.csv(y5[, c("patient", "mm", "response", "super_resp", "pct_reduction", "carried", "device_off")],
-          file.path(TABLE_DIR, "v5_five_year_data.csv"), row.names = FALSE)
+          file.path(TABLE_DIR, "five_year_data_carried.csv"), row.names = FALSE)
 cat("\nFive-year visit:\n"); print(five, digits = 3, row.names = FALSE)
 
 ## Observed rates by year -------------------------------------------------------------------------
 rates <- dp %>% group_by(year) %>% summarise(n = n(), response = sum(response), super = sum(super_resp),
                                              mean_reduction = 100 * mean(pct_reduction), .groups = "drop")
-write.csv(rates, file.path(TABLE_DIR, "v5_rates_by_year.csv"), row.names = FALSE); print(as.data.frame(rates), digits = 3)
+write.csv(rates, file.path(TABLE_DIR, "rates_by_year.csv"), row.names = FALSE); print(as.data.frame(rates), digits = 3)
 
 ## 3. Sensitivity and per-hemisphere analyses --------------------------------------------------------------------------
-hemi <- read.csv(file.path(DATA_DIR, "focus_year_distance_per_hemisphere.csv")) %>% group_by(patient) %>%
+# per-hemisphere foci: each focus measured to the lead in its hemisphere by the same rule, averaged over a patient's foci at each visit
+hemi <- read.csv(file.path(DATA_DIR, "focus_year_distance_per_hemisphere.csv")) %>% group_by(patient, year) %>%
   summarise(d = mean(distance_mm) / 10, .groups = "drop")
+hemi10 <- hemi$d[match(paste(dp$patient, dp$year), paste(hemi$patient, hemi$year))]; stopifnot(!anyNA(hemi10))
 # recorded visits after battery depletion, added back (same spline basis as the main model)
 b15 <- oc[oc$patient == BATTERY_PATIENT & grepl("battery died", note, ignore.case = TRUE), ]
 yes <- function(x) as.integer(tolower(trimws(x)) == "yes")
@@ -124,7 +126,7 @@ sets <- list(
   "Main analysis" = dp,
   "Recorded visits only (nothing carried forward)" = dp[!dp$carried, ],
   "Recorded visits with the device active" = dp[!dp$carried & !dp$device_off, ],
-  "Per-hemisphere foci in the three bilateral-lead patients" = transform(dp, distance10 = hemi$d[match(patient, hemi$patient)]),
+  "Per-hemisphere foci in the three bilateral-lead patients" = transform(dp, distance10 = hemi10),
   "Years after battery depletion included" = with15)
 sens <- do.call(rbind, lapply(names(sets), function(s) do.call(rbind, lapply(names(OUT), function(nm) {
   o <- OUT[[nm]]; d <- sets[[s]]; m0 <- fit(d, o, FALSE); m1 <- fit(d, o, TRUE); x <- max(lr(m0, m1), 0); a <- eff_row(m0, 1, o); b <- eff_row(m1, FIVE_YEAR, o)
@@ -132,6 +134,6 @@ sens <- do.call(rbind, lapply(names(sets), function(s) do.call(rbind, lapply(nam
   data.frame(analysis = s, outcome = nm, n_obs = nobs(m0), overall = a$estimate, ci_low = a$ci_low, ci_high = a$ci_high, p_value = a$p_value,
              interaction_chisq = x, interaction_p = pchisq(x, 3, lower.tail = FALSE), year5 = b$estimate, year5_ci_low = b$ci_low, year5_ci_high = b$ci_high, year5_p = b$p_value)
 }))))
-write.csv(sens, file.path(TABLE_DIR, "v5_sensitivity.csv"), row.names = FALSE)
+write.csv(sens, file.path(TABLE_DIR, "sensitivity.csv"), row.names = FALSE)
 cat("\nSensitivity analyses:\n"); print(sens, digits = 3, row.names = FALSE)
-saveRDS(dp, file.path(TABLE_DIR, "v5_analysis_set.rds"))
+saveRDS(dp, file.path(TABLE_DIR, "analysis_set.rds"))

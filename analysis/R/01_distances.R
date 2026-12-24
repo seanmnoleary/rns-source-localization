@@ -1,5 +1,5 @@
-# Peak-to-lead distance for every focus-year: Euclidean distance from the
-# focus's source-map peak to the nearest RNS contact.
+# Peak-to-lead distance for every focus-year, from the focus's source-map peak, by the stimulation pattern of that visit:
+# distance to the nearest RNS contact under lead-to-lead, mean of the distances to all active contacts under unipolar or bipolar.
 # Writes data/focus_year_distance_<definition>.csv.
 
 suppressPackageStartupMessages(library(dplyr))
@@ -11,15 +11,16 @@ peaks    <- read.csv(file.path(DATA_DIR, "source_peaks.csv"))
 contacts <- read.csv(file.path(DATA_DIR, "rns_contacts.csv"))
 outcomes <- read.csv(file.path(DATA_DIR, "outcomes_long.csv"), check.names = FALSE)
 
-dist_one <- function(patient, side, px, py, pz) {
+# mode: "lead-lead", "unipole" or "bipole"; NA where no programming is recorded (years not yet reached)
+dist_one <- function(patient, side, px, py, pz, mode) {
   C <- contacts[contacts$patient == patient, ]
   if (!is.na(side)) C <- C[C$side == side, ]
-  d <- sqrt((C$x - px)^2 + (C$y - py)^2 + (C$z - pz)^2)
-  k <- which.min(d)
-  c(distance_mm = d[k], nearest_contact = C$contact[k])
+  d <- sqrt((C$x - px)^2 + (C$y - py)^2 + (C$z - pz)^2); stopifnot(length(d) >= 4, is.finite(d))
+  if (is.na(mode)) NA_real_ else if (mode == "lead-lead") min(d) else mean(d)
 }
 
-fy <- outcomes %>% transmute(focus = as.character(ID), year = as.integer(`Years follow-up`)) %>%
+fy <- outcomes %>% transmute(focus = as.character(ID), year = as.integer(`Years follow-up`),
+                             mode = tolower(trimws(`Stim Pattern`))) %>%
   distinct() %>%
   mutate(patient = sub("[LR]$", "", focus))
 cons_pk <- peaks %>% filter(definition == "consensus") %>% select(patient, side, peak_x, peak_y, peak_z)
@@ -29,9 +30,8 @@ fy <- bind_rows(fy[!use_hemi, ] %>% left_join(cons_pk, by = "patient"),
                 fy[use_hemi, ]  %>% left_join(hemi_pk, by = "focus")) %>%
   arrange(focus, year) %>% mutate(focus_definition = FOCUS_DEFINITION)
 if (any(is.na(fy$peak_x))) stop("No source peak for: ", paste(unique(fy$focus[is.na(fy$peak_x)]), collapse = ", "))
+stopifnot(all(is.na(fy$mode) | fy$mode %in% c("lead-lead", "unipole", "bipole")), !anyDuplicated(paste(fy$focus, fy$year)))
 
-res <- t(mapply(dist_one, fy$patient, fy$side, fy$peak_x, fy$peak_y, fy$peak_z))
-fy$distance_mm <- as.numeric(res[, "distance_mm"])
-fy$nearest_contact <- as.integer(res[, "nearest_contact"])
+fy$distance_mm <- unname(mapply(dist_one, fy$patient, fy$side, fy$peak_x, fy$peak_y, fy$peak_z, fy$mode))
 write.csv(fy, file.path(DATA_DIR, paste0("focus_year_distance_", FOCUS_DEFINITION, ".csv")), row.names = FALSE)
-print(as.data.frame(distinct(fy, focus, distance_mm)), digits = 3)
+print(as.data.frame(distinct(fy, focus, mode, distance_mm)), digits = 3)

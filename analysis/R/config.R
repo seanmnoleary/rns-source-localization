@@ -7,13 +7,12 @@ INPUT_DIR <- Sys.getenv("RNS_INPUT_DIR", file.path("..", "input"))
 WORKBOOK_PATH <- Sys.getenv("RNS_WORKBOOK", file.path(INPUT_DIR, "outcomes.xlsx"))
 WORKBOOK_SHEET <- Sys.getenv("RNS_WORKBOOK_SHEET", "Full 4 stats")
 
-# Source-localization outputs (consensus peaks, RNS contact coordinates,
-# per-hemisphere consensus for the bilateral-lead patients)
+# RNS contact coordinates (rns_lead_coordinates_resolved.csv)
 SOURCE_LOC_DIR <- Sys.getenv("RNS_SOURCE_LOC_DIR", file.path(INPUT_DIR, "source_localization", "outcome_analysis"))
 
 # Source-localization maps (one folder per patient with the per-seizure and
-# ALL_SEIZURES_VOLUME .rds files, and batch_summary_VOLUME.csv); read only by
-# 00_prepare_inputs.R (processing summary) and 05_figures.R (brain maps)
+# ALL_SEIZURES_VOLUME .rds files, and the two summary tables); read by
+# 00_prepare_inputs.R (peaks, processing summary) and 05_figures.R (brain maps)
 SOURCE_MAPS_DIR <- Sys.getenv("RNS_SOURCE_MAPS_DIR", dirname(SOURCE_LOC_DIR))
 
 # Per-patient map folders (maps.R) and the views for Supplementary Figure 8
@@ -26,7 +25,7 @@ source(file.path(INPUT_DIR, "patient_settings.R"))
 
 # Focus definition.
 #   "consensus"      PRIMARY analysis: the all-seizure consensus peak for every
-#                    patient, measured to the nearest RNS contact on any lead.
+#                    patient, measured to the RNS contacts of all leads.
 #   "per_hemisphere" SECONDARY analysis: for the patients with bilateral RNS leads
 #                    (PER_HEMISPHERE_PATIENTS), one focus per hemisphere from the
 #                    per-hemisphere consensus, measured to the lead in the same
@@ -35,7 +34,10 @@ source(file.path(INPUT_DIR, "patient_settings.R"))
 PRIMARY_FOCUS_DEFINITION <- "consensus"
 FOCUS_DEFINITIONS <- c("consensus", "per_hemisphere")
 
-# Distance: Euclidean, from the source-map peak to the nearest of all RNS contacts.
+# Distance (01_distances.R): Euclidean, in mm, by the stimulation pattern recorded at each annual visit ("Stim Pattern"):
+#   lead-to-lead          from the source-map peak to the nearest RNS contact on any lead
+#   unipolar or bipolar   mean of the distances from the peak to each active RNS contact. All contacts are treated as
+#                         active, which was the case at every analyzed unipolar and bipolar visit of the study.
 
 # Output folders
 DATA_DIR    <- "data"

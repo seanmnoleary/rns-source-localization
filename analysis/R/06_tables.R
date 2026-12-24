@@ -62,13 +62,13 @@ t1 <- rbind(
   c("  Bilateral/multifocal", npct(sum(ub == "Bilateral/multifocal"), n)),
   c("Baseline seizures per month, median (range)", sprintf("%g (%g-%g)", median(pre), min(pre), max(pre))),
   c("Follow-up, y, mean (SD)", msr(fu$fu)),
-  c("Source-localized SOZ-to-lead distance, mm, mean (SD)", msr(dist$distance_mm)))
+  c("Source-localized SOZ-to-lead distance at the 5-year visit, mm, mean (SD)", msr(dist$distance_mm)))
 t1 <- data.frame(Characteristic = t1[, 1], Value = t1[, 2])
 write.csv(t1, file.path(TABLE_DIR, "Table1_cohort.csv"), row.names = FALSE)
 
 ## Table 2: 5-year visit, all years, time-varying models ----------------------------------------------
-mainm <- read.csv(file.path(TABLE_DIR, "v5_main_models.csv")); yr <- read.csv(file.path(TABLE_DIR, "v5_year_specific.csv"))
-v5f <- read.csv(file.path(TABLE_DIR, "v5_five_year.csv"))
+mainm <- read.csv(file.path(TABLE_DIR, "main_models.csv")); yr <- read.csv(file.path(TABLE_DIR, "year_specific.csv"))
+v5f <- read.csv(file.path(TABLE_DIR, "five_year.csv"))
 sig2 <- function(x) ifelse(x >= 1e4, ">10,000", ifelse(x < 0.001, "<0.001", ifelse(x < 0.01, formatC(signif(x, 1), format = "fg"),
           ifelse(x >= 100, formatC(signif(x, 2), format = "fg", big.mark = ","), f2(x)))))
 f2z <- function(x) sub("^-(0\\.00)$", "\\1", f2(x))

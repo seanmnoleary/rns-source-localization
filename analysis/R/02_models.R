@@ -170,8 +170,9 @@ colnames(yb) <- paste0("yearB", seq_len(ncol(yb)))
 dp <- cbind(dp, yb)
 
 ## 4. Response model without covariates, and with each covariate added #########
-# Duration of therapy (natural spline, 3 df), distance (patient mean, per 10 mm) and a patient random intercept.
+# Duration of therapy (natural spline, 3 df), distance (at that visit, per 10 mm) and a patient random intercept.
 
+stopifnot(!anyNA(dp$distance10), !anyNA(dp$stim_pattern))
 m_response <- glmer(response ~ distance10 + yearB1 + yearB2 + yearB3 + (1|patient),
                     family = binomial, data = dp)
 

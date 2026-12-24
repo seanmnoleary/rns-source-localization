@@ -32,11 +32,12 @@ d$logratio  <- log10((d$monthly + OFFSET) / (d$baseline + OFFSET))
 d$response  <- as.integer(1 - d$monthly / d$baseline >= 0.5)
 d$super     <- as.integer(1 - d$monthly / d$baseline >= 0.9)
 
+# distance at each visit, averaged over a patient's foci (01_distances.R)
 dist_for <- function(def) {
-  read.csv(file.path(DATA_DIR, paste0("focus_year_distance_", def, ".csv"))) %>% distinct(focus, patient, dist = distance_mm) %>%
-    group_by(patient) %>% summarise(distance_mm = mean(dist), .groups = "drop")
+  read.csv(file.path(DATA_DIR, paste0("focus_year_distance_", def, ".csv"))) %>%
+    group_by(patient, year) %>% summarise(distance_mm = mean(distance_mm), .groups = "drop")
 }
-add_dist <- function(dd, dist) { dd$distance_mm <- dist$distance_mm[match(dd$patient, dist$patient)]; dd$dist10 <- dd$distance_mm / 10; dd }
+add_dist <- function(dd, dist) { dd$distance_mm <- dist$distance_mm[match(paste(dd$patient, dd$year), paste(dist$patient, dist$year))]; dd$dist10 <- dd$distance_mm / 10; dd }
 dist_primary <- dist_for("consensus")
 # Recorded visits with the device active
 obs <- add_dist(d[!is.na(d$monthly) & !d$device_off, ], dist_primary)
@@ -108,7 +109,10 @@ spear <- function(x, y) {
 
 # every patient listed, with the year-5 status of those without a therapy-on year-5 visit
 y5 <- data.frame(patient = sort(unique(d$patient)))
-y5$distance_mm <- dist_primary$distance_mm[match(y5$patient, dist_primary$patient)]
+# distance at year 5; for a patient who died earlier, at the last visit
+last5 <- sapply(y5$patient, function(p) max(d$year[d$patient == p & d$year <= FIVE_YEAR & !grepl("deceas", d$note, ignore.case = TRUE)]))
+y5$distance_year <- last5
+y5$distance_mm <- dist_primary$distance_mm[match(paste(y5$patient, last5), paste(dist_primary$patient, dist_primary$year))]; stopifnot(!anyNA(y5$distance_mm))
 v5 <- d[d$year == FIVE_YEAR, ]
 y5$pct_reduction_5y <- obs$pct[obs$year == FIVE_YEAR][match(y5$patient, obs$patient[obs$year == FIVE_YEAR])]
 y5$status_5y <- ifelse(!is.na(y5$pct_reduction_5y), "therapy on",
