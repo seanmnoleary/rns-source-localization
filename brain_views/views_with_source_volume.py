@@ -11,7 +11,7 @@ from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
 IN=os.environ.get("RNS_INPUT_DIR",os.path.join(H,"..","input")); E=lambda k,d:os.environ.get(k,os.path.join(IN,d))
-MAPS=E("RNS_SOURCE_MAPS_DIR","source_localization"); UPD=E("RNS_MAPS_UPDATE_DIR","source_maps_update"); CACHE=E("RNS_CACHE_DIR","cache_volume")
+MAPS=E("RNS_SOURCE_MAPS_DIR","source_localization"); CACHE=E("RNS_CACHE_DIR","cache_volume")
 OUT=E("RNS_VIEWS_DIR","views_with_source_volume"); os.makedirs(OUT,exist_ok=True)
 b64=lambda a:base64.b64encode(a.tobytes()).decode()
 GZ="""const gz=async a=>{const s=new Blob([a]).stream().pipeThrough(new CompressionStream('gzip'));const u=new Uint8Array(await new Response(s).arrayBuffer());let r='';for(let i=0;i<u.length;i+=32768)r+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(r)};"""
@@ -60,11 +60,12 @@ if __name__=="__main__":
     pats=sys.argv[1:] or sorted(os.path.basename(d) for d in glob.glob(f"{MAPS}/PTRNS*") if os.path.isdir(d)); c=Chrome(2400,2100)
     try:
         for p in pats:
-            upd=os.path.isdir(f"{UPD}/{p}"); m=None; h=open(f"{MAPS}/{p}/threebrain/{p}_consensus_viewer.html","rb").read()
-            if upd: h=swap(h,f"{UPD}/{p}/ALL_SEIZURES_VOLUME/{p}_ALLSZ_consensus_magnitude_min.nii.gz",b"Consensus")
+            m=None; h=open(f"{MAPS}/{p}/threebrain/{p}_consensus_viewer.html","rb").read()
+            h=swap(h,f"{MAPS}/{p}/ALL_SEIZURES_VOLUME/{p}_ALLSZ_consensus_magnitude_min.nii.gz",b"Consensus")
             m=views(c,h,f"{p}_consensus",m)
             for f in sorted(glob.glob(f"{MAPS}/{p}/threebrain/{p}_sz*_FULL_viewer.html")):
                 z=re.search(r"_(sz\d+)_",f).group(1); h=open(f,"rb").read()
-                if upd: h=swap(h,f"{UPD}/{p}/{z}/FULL_VOLUME/{p}_{z}__FULL__VOLUME_source_map.nii.gz",z.encode())
+                g=f"{MAPS}/{p}/{z}/FULL_VOLUME/{p}_{z}__FULL__VOLUME_source_map.nii.gz"
+                if os.path.exists(g): h=swap(h,g,z.encode())   # excluded seizures have no map
                 views(c,h,f"{p}_{z}",m)
     finally: c.close()
