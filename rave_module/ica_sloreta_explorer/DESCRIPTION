@@ -1,0 +1,33 @@
+Package: ica_sloreta_explorer
+Type: rave-pipeline
+Title: Ictal sEEG Source Localization with ICA and sLORETA
+Version: 0.1.0
+Language: en-US
+Encoding: UTF-8
+License: MIT
+Authors@R: c(
+    person("Sean", "O'Leary", role = c("aut", "cre"))
+    )
+Description: Decomposes ictal stereo-EEG with independent component analysis,
+    weights the components by their ictal excess power over a pre-ictal baseline
+    (with directed h2 network leaders up-weighted), localizes them with sLORETA on
+    a boundary-element lead field evaluated at the contacts (MNE-Python and
+    OpenMEEG), combines the seizures of a patient into a consensus map, and saves
+    the source volumes as NIfTI. Optional RNS lead contacts give the distance from
+    the source peak to the nearest lead.
+BugReports: https://github.com/seanmnoleary/rns-source-localization/issues
+URL: https://github.com/seanmnoleary/rns-source-localization
+Imports:
+  ica,
+  ggplot2,
+  dplyr,
+  tidyr,
+  gridExtra,
+  reticulate,
+  FNN,
+  digest,
+  jsonlite,
+  threeBrain,
+  oro.nifti,
+  readxl,
+  callr

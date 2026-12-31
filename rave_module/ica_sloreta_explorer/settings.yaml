@@ -1,0 +1,56 @@
+also_estimators:
+- sLORETA_trace
+- dipole_scan
+- MNE
+annotation_subject: ''
+artifact_line_frac_max: 0.5
+artifact_topo_conc_max: 0.5
+auto_watershed: yes
+baseline_duration: 10.0
+cache_dir: ''
+conditions: []
+conductivity:
+- 0.3
+- 0.006
+- 0.3
+consensus_method: min
+cov_method: ledoit_wolf
+coverage_mm: 30.0
+epoch_file_name: ''
+fast_band:
+- 13.0
+- 140.0
+forward_kind: openmeeg
+freesurfer_home: ''
+h2_leader_k: 8.0
+ic_weight: h2_leader_boost
+ica_highpass_hz: 1.0
+inverse_method: sLORETA_block
+lambda_method: fixed
+line_freq: 60.0
+load_electrodes: ''
+min_ictal_gain_db: 3.0
+min_ncomp_frac: 0.1
+mindist_mm: 2.0
+noise_cov_kind: baseline
+onset_window:
+- -2.0
+- 2.0
+openmeeg_ico: 3.0
+output_dir: ''
+p_source_top: 0.01
+pca_var: 0.99
+project_name: ''
+python_path: /opt/mne-env/bin/python
+reference_name: ''
+restrict_to_coverage: yes
+rns_contacts: []
+screen_post_sec: 10.0
+skip_existing: no
+snr: 3.0
+soz_electrodes: ''
+subject_code: ''
+time_window:
+- -10
+- 10
+vol_pos_mm: 3.0

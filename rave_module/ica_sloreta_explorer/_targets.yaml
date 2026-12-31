@@ -1,0 +1,5 @@
+ica_sloreta_explorer:
+  script: make-main.R
+  store: shared
+  reporter_make: terse
+  reporter_outdated: terse

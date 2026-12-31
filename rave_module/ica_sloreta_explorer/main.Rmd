@@ -1,0 +1,176 @@
+---
+title: "RAVE Pipeline: ICA-sLORETA source localization of ictal sEEG"
+output:
+  html_document: default
+  pdf_document: default
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup, include = FALSE}
+# This code block sets up the engine environment
+# Please do not remove me
+# Knitting runs in this module folder, <rave-pipelines>/modules/ica_sloreta_explorer;
+# RAVE needs the rave-pipelines folder, two levels up. Passing it here means the
+# knit works whether or not the rave-pipelines RStudio project is open.
+.project_root <- normalizePath(".")
+if (file.exists(file.path(.project_root, "_targets.yaml"))) {
+  .project_root <- dirname(dirname(.project_root))
+}
+raveio::pipeline_setup_rmd("ica_sloreta_explorer", project_path = .project_root)
+```
+
+Knitting this file runs every step below on the subject in `settings.yaml`,
+then rebuilds `make-ica_sloreta_explorer.R`.
+With the head model already in the cache folder this takes about 5 minutes.
+
+This pipeline runs the batch library `shared-ica_pipeline.R` (a copy of
+`ICA_Pipeline.R`) on one RAVE subject from the dashboard. Every seizure goes
+through `run_one_row()`, exactly as in `ICA_Patient_Analysis.R`, and the
+results are written in the same folder layout:
+
+    <output_dir>/<subject>/<condition>/FULL_VOLUME/      one folder per seizure
+    <output_dir>/<subject>/ALL_SEIZURES_VOLUME/          consensus across seizures
+
+#### Step 1: Load subject
+
+```{rave load_subject, language = "R", export = "subject", cue = "always", format = "rave-subject"}
+# Load subject instance
+subject <- raveio::RAVESubject$new(project_name = project_name, subject_code = subject_code)
+```
+
+#### Step 2: Load the seizure epoch (used by the dashboard for the seizure list and the viewer)
+
+```{rave load_voltage, language = "R", export = "repository", cue = "always", format = "rave_prepare_subject_voltage_with_epoch"}
+repository <- raveio::prepare_subject_voltage_with_epoch(
+  subject = subject,
+  epoch_name = epoch_file_name,
+  electrodes = load_electrodes,
+  time_windows = time_window,
+  reference = reference_name
+)
+```
+
+#### Step 3: Analysis plan (windows, seizures, settings, folders)
+
+The plan depends only on settings, so re-loading the subject does not trigger a
+new localization. The consensus method is left out on purpose: changing it only
+re-runs Step 5.
+
+```{rave build_analysis_plan, language = "R", export = "analysis_plan"}
+analysis_plan <- ica_sl_build_plan(
+  project_name = project_name,
+  subject_code = subject_code,
+  epoch_file_name = epoch_file_name,
+  reference_name = reference_name,
+  load_electrodes = load_electrodes,
+  conditions = conditions,
+  onset_window = onset_window,
+  baseline_duration = baseline_duration,
+  screen_post_sec = screen_post_sec,
+  soz_electrodes = soz_electrodes,
+  output_dir = output_dir,
+  cache_dir = cache_dir,
+  config = list(
+    forward_kind = forward_kind,
+    openmeeg_ico = openmeeg_ico,
+    vol_pos_mm = vol_pos_mm,
+    mindist_mm = mindist_mm,
+    conductivity = conductivity,
+    coverage_mm = coverage_mm,
+    restrict_to_coverage = restrict_to_coverage,
+    noise_cov_kind = noise_cov_kind,
+    cov_method = cov_method,
+    lambda_method = lambda_method,
+    snr = snr,
+    inverse_method = inverse_method,
+    also_estimators = also_estimators,
+    min_ictal_gain_db = min_ictal_gain_db,
+    artifact_topo_conc_max = artifact_topo_conc_max,
+    artifact_line_frac_max = artifact_line_frac_max,
+    fast_band = fast_band,
+    line_freq = line_freq,
+    ica_highpass_hz = ica_highpass_hz,
+    min_ncomp_frac = min_ncomp_frac,
+    pca_var = pca_var,
+    ic_weight = ic_weight,
+    h2_leader_k = h2_leader_k,
+    p_source_top = p_source_top,
+    auto_watershed = auto_watershed,
+    skip_existing = skip_existing
+  )
+)
+```
+
+#### Step 4: ICA and sLORETA source map for every seizure
+
+Starts Python (MNE-Python, OpenMEEG), builds missing BEM surfaces, then runs
+`run_one_row()` per seizure. Seizures without a non-artifact component reaching
+the ictal-gain gate are reported as `NO_ICTAL_CHANGE` and are not localized.
+
+```{rave localize_seizures, language = "R", export = "seizure_results"}
+seizure_results <- ica_sl_run_seizures(
+  analysis_plan,
+  python_path = python_path,
+  freesurfer_home = freesurfer_home
+)
+```
+
+#### Step 5: Consensus map across the localized seizures
+
+```{rave aggregate_seizures, language = "R", export = "subject_consensus"}
+subject_consensus <- ica_sl_aggregate(
+  seizure_results,
+  analysis_plan,
+  consensus_method = consensus_method
+)
+```
+
+#### Step 6: Source peaks, nearest sEEG contact and nearest RNS contact
+
+For the consensus map, the distance to the nearest RNS contact is the
+peak-to-lead distance.
+
+```{rave find_peaks, language = "R", export = "peak_table"}
+peak_table <- ica_sl_peak_table(
+  seizure_results,
+  subject_consensus,
+  rns_contacts = rns_contacts
+)
+```
+
+#### Visualize the consensus map (not part of the pipeline)
+
+```{r}
+source("R/module_plots.R")
+results <- list(analysis_plan = analysis_plan, seizure_results = seizure_results,
+                subject_consensus = subject_consensus)
+md <- ica_sl_map_data(results, "Consensus")
+if (!is.null(md)) {
+  print(ica_sl_glass_plot(
+    rr = md$rr, val = md$values, title = md$title, subtitle = md$subtitle,
+    seeg = ica_sl_xyz(md$electrode_table), rns = ica_sl_xyz(ica_sl_rns_table(rns_contacts)),
+    peak = data.frame(x = md$peak[1], y = md$peak[2], z = md$peak[3])
+  ))
+}
+peak_table
+```
+
+## Build, Visualize, & Run
+
+Please make sure the following code block is at the end of your pipeline file. This block will build the pipeline and generate a `make-ica_sloreta_explorer.R` script with your pipeline markdown file. `RAVE` will use the generated pipeline script to execute the pipeline in the dashboard application, or in massive production mode.
+
+```{r build, echo=FALSE, results='hide'}
+build_pipeline(make_file = "make-ica_sloreta_explorer.R")
+```
+
+
+Once the pipeline script `make-ica_sloreta_explorer.R` is built, you can visualize and execute the pipeline without the need of re-knit this document. Notice we use `r` block instead of `rave`. (This is because the code blocks are not part of pipeline targets.)
+
+```{r visualize, echo=FALSE}
+# Fixed usage, show pipeline graph
+try({
+  asNamespace("raveio")$pipeline_dependency_graph(
+    pipeline_path = ".", glimpse = TRUE)
+}, silent = TRUE)
+```
