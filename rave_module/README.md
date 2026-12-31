@@ -63,7 +63,7 @@ infinite-medium forward model, which can be chosen in the module, runs without t
 ## Results
 
 Results are written to `YOUR_DATA_DIR/<project>/<subject>/rave/source_localization/`, unless another output folder is entered in the
-module. Running a subject again replaces its earlier results in that folder. Folders typed into the module are paths inside the
+module. Running a subject again replaces its earlier results in that folder. A run that localizes no seizure leaves them as they were. Folders typed into the module are paths inside the
 container, so an output folder outside the two mounted ones needs its own `-v`.
 
 Settings entered in the module are lost when the container stops; the result files stay.
