@@ -1,0 +1,35 @@
+Package: rave-pipelines
+Type: rave-pipeline-collection
+Title: A Collection of 'RAVE' Builtin Pipelines
+Version: 0.0.1
+Language: en-US
+Encoding: UTF-8
+License: GPL-3
+Authors@R: c(
+    person("O'Leary", "Sean", role = c("aut", "cre")),
+    person("Zhengjia", "Wang", email = "dipterix.wang@gmail.com", role = c("aut", "cre"))
+    )
+Description: Builtin 'RAVE' (R Analysis and Visualization of 'iEEG')
+    pipeline files, including importing neurophysiology data,
+    preprocessing, analyzing and visualizing the data within the 'RAVE'
+    framework
+BugReports: https://github.com/rave-ieeg/rave-pipelines/issues
+URL: https://github.com/beauchamplab/rave-pipelines
+Depends: R (>= 4.1.0)
+Imports:
+    pracma,
+    ggplot2,
+    fields,
+    multitaper,
+    png,
+    viridis,
+    reshape2
+Suggests:
+    rstudioapi,
+    knitr,
+    rlang
+InheritPipelines:
+SubPipelines:
+    modules/ica_sloreta_explorer
+InteractiveModules:
+    modules/ica_sloreta_explorer

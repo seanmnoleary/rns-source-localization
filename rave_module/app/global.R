@@ -1,0 +1,1 @@
+shidashi::init_app()

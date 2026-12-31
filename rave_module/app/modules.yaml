@@ -1,0 +1,7 @@
+modules:
+  ica_sloreta_explorer:
+    label: ICA Source Localization
+    order: 1
+divider:
+  Analysis:
+    order: 0
