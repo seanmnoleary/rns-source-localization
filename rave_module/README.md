@@ -31,6 +31,15 @@ The localization code is the same as in [`../localization`](../localization): th
      seanmnoleary/rave-source-localization
    ```
 
+   For example, if your folders are `/Users/yourname/rave_data/data_dir` and `/Users/yourname/rave_data/raw_dir`:
+
+   ```sh
+   docker run --rm -ti -p 127.0.0.1:3838:3838 \
+     -v "/Users/yourname/rave_data/data_dir":/data/rave_data/data_dir \
+     -v "/Users/yourname/rave_data/raw_dir":/data/rave_data/raw_dir \
+     seanmnoleary/rave-source-localization
+   ```
+
 4. Open <http://127.0.0.1:3838>, choose **ICA Source Localization**, load a subject, select the seizures and press
    **Run source localization**.
 
