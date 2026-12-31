@@ -65,6 +65,29 @@ loader_html <- function(session = shiny::getDefaultReactiveDomain()){
 # Server functions for loader
 loader_server <- function(input, output, session, ...){
 
+  # When a loaded subject is already there, the data loader starts closed and its
+  # epoch and reference lists stay empty until it is opened. Fill them in here.
+  shiny::bindEvent(
+    ravedash::safe_observe({
+      if (isTRUE(as.logical(ravedash::watch_loader_opened()))) return()
+      if (!isTRUE(loader_subject$sv$is_valid())) return()
+      subject <- loader_subject$get_tool("get_subject")()
+      if (!inherits(subject, "RAVESubject")) return()
+      saved <- pipeline$get_settings()
+      shiny::updateSelectInput(
+        session = session, inputId = loader_epoch$id,
+        choices = subject$epoch_names, selected = saved$epoch_file_name %OF% subject$epoch_names
+      )
+      shiny::updateSelectInput(
+        session = session, inputId = loader_reference$id,
+        choices = subject$reference_names, selected = saved$reference_name %OF% subject$reference_names
+      )
+    }),
+    loader_project$current_value, loader_subject$current_value,
+    ravedash::watch_loader_opened(),
+    ignoreNULL = TRUE
+  )
+
   # Triggers the event when `input$loader_ready_btn` is changed
   # i.e. loader button is pressed
   shiny::bindEvent(
@@ -79,6 +102,17 @@ loader_server <- function(input, output, session, ...){
           "loader_reference_name"
         )
       )
+      missing_choice <- c("an epoch", "a reference")[
+        c(ica_sl_blank(settings$epoch_choice), ica_sl_blank(settings$reference_name))]
+      if (length(missing_choice)) {
+        dipsaus::shiny_alert2(
+          title = "Not loaded",
+          text = sprintf("Please choose %s first.", paste(missing_choice, collapse = " and ")),
+          icon = "warning", auto_close = TRUE, buttons = "OK"
+        )
+        return()
+      }
+
       # Save the variables into pipeline settings file
       pipeline$set_settings(
         project_name = settings$project_name,

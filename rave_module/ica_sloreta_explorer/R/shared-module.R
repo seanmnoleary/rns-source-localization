@@ -279,6 +279,16 @@ ica_sl_parse_electrodes <- function(x, what = "Electrodes") {
   parse_svec_safe(s)
 }
 
+ica_sl_check_choice <- function(x, choices, what, subject_code) {
+  if (ica_sl_blank(x)) {
+    stop(sprintf("No %s selected. Open the data loader, choose the %s and load the subject again.", what, what), call. = FALSE)
+  }
+  if (!as.character(x)[1] %in% choices) {
+    stop(sprintf("Subject %s has no %s called '%s'.", subject_code, what, as.character(x)[1]), call. = FALSE)
+  }
+  invisible(TRUE)
+}
+
 ica_sl_build_plan <- function(
     project_name, subject_code, epoch_file_name, reference_name, load_electrodes,
     conditions, onset_window, baseline_duration, screen_post_sec, soz_electrodes = "",
@@ -289,11 +299,16 @@ ica_sl_build_plan <- function(
   cfg$screen_post_sec <- as.numeric(screen_post_sec)[1]
   windows <- ica_sl_windows(onset_window, cfg$baseline_duration, cfg$screen_post_sec)
 
+  # Stop here, before any earlier result is touched, when the epoch or the
+  # reference is blank or does not exist
+  subject <- raveio::RAVESubject$new(project_name = project_name, subject_code = subject_code, strict = FALSE)
+  ica_sl_check_choice(epoch_file_name, subject$epoch_names, "epoch", subject_code)
+  ica_sl_check_choice(reference_name, subject$reference_names, "reference", subject_code)
+
   conds <- unique(trimws(as.character(unlist(conditions))))
   conds <- conds[!is.na(conds) & nzchar(conds)]
   if (!length(conds)) {
     # nothing selected: every condition of the epoch
-    subject <- raveio::RAVESubject$new(project_name = project_name, subject_code = subject_code, strict = FALSE)
     ep <- tryCatch(subject$meta_data(meta_type = "epoch", meta_name = epoch_file_name), error = function(e) NULL)
     conds <- unique(as.character(ep$Condition))
   }
@@ -337,6 +352,38 @@ ica_sl_run_file <- function(plan, condition, suffix) {
   file.path(ica_sl_run_dir(plan, condition), sprintf("%s_%s_%s", plan$subject_code, tag, suffix))
 }
 
+# Copy the results that a run is about to replace: the selected seizures, the
+# consensus and the two summaries. Returns NULL when there are none.
+ica_sl_backup_results <- function(plan) {
+  subj_dir <- file.path(plan$out_base, plan$subject_code)
+  dirs <- c(vapply(plan$runs$condition, function(cond) ica_sl_run_dir(plan, cond), character(1)),
+            file.path(subj_dir, "ALL_SEIZURES_VOLUME"))
+  files <- c(list.files(unique(dirs), full.names = TRUE, recursive = TRUE),
+             list.files(subj_dir, full.names = TRUE, pattern = "_summary_VOLUME\\.csv$"))
+  if (!length(files)) return(NULL)
+  dir <- file.path(subj_dir, paste0("previous_run_", format(Sys.time(), "%Y%m%d_%H%M%S")))
+  copies <- file.path(dir, substring(files, nchar(subj_dir) + 2L))
+  for (d in unique(dirname(copies))) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  if (!all(file.copy(files, copies, copy.date = TRUE))) {
+    unlink(dir, recursive = TRUE)
+    stop("The earlier results in ", subj_dir, " could not be copied, so the run was not started. Is the disk full?", call. = FALSE)
+  }
+  list(dir = dir, files = files, copies = copies)
+}
+
+# Put the copied results back. The logs of the new run are kept, because they
+# say why it failed. The copy is deleted only when every file is back.
+ica_sl_restore_results <- function(backup) {
+  if (is.null(backup)) return(invisible(FALSE))
+  back <- !(grepl("_log\\.txt$", backup$files) & file.exists(backup$files))
+  for (d in unique(dirname(backup$files))) dir.create(d, recursive = TRUE, showWarnings = FALSE)
+  ok <- all(file.copy(backup$copies[back], backup$files[back], overwrite = TRUE, copy.date = TRUE))
+  if (ok) unlink(backup$dir, recursive = TRUE)
+  logp(if (ok) "[MODULE] nothing was localized, or the run stopped early: the earlier results were kept"
+       else paste("[MODULE] the earlier results could not all be put back; they are in", backup$dir))
+  invisible(ok)
+}
+
 ica_sl_run_seizures <- function(plan, python_path = "", freesurfer_home = "") {
   t0 <- Sys.time()
   env <- ica_sl_python_init(python_path, freesurfer_home, forward_kind = plan$cfg$forward_kind)
@@ -348,6 +395,12 @@ ica_sl_run_seizures <- function(plan, python_path = "", freesurfer_home = "") {
 
   runs <- plan$runs
   if (!is.na(runs$drop_reason[1])) stop(runs$drop_reason[1])
+
+  # A run that localizes nothing, or stops halfway, leaves the earlier results as they were
+  backup <- ica_sl_backup_results(plan)
+  finished <- FALSE
+  on.exit(if (!finished) ica_sl_restore_results(backup), add = TRUE)
+
   rows <- vector("list", nrow(runs))
   for (i in seq_len(nrow(runs))) {
     logp("[MODULE] %s | seizure %d of %d: %s", plan$subject_code, i, nrow(runs), runs$condition[i])
@@ -361,12 +414,19 @@ ica_sl_run_seizures <- function(plan, python_path = "", freesurfer_home = "") {
   }, character(1))
   rownames(summary) <- NULL
 
-  summary_csv <- file.path(plan$out_base, plan$subject_code,
-                           sprintf("%s_seizure_summary_VOLUME.csv", plan$subject_code))
+  any_ok <- any(grepl("^OK", summary$status))
+  summary_csv <- file.path(plan$out_base, plan$subject_code, sprintf(
+    if (any_ok) "%s_seizure_summary_VOLUME.csv" else "%s_seizure_summary_no_result.csv", plan$subject_code))
   utils::write.csv(summary, summary_csv, row.names = FALSE)
   logp("[MODULE] %s | %d of %d seizure(s) localized in %.1f min | %s", plan$subject_code,
        sum(grepl("^OK", summary$status)), nrow(summary),
        as.numeric(difftime(Sys.time(), t0, units = "mins")), summary_csv)
+
+  if (any_ok) {
+    finished <- TRUE
+    if (!is.null(backup)) unlink(backup$dir, recursive = TRUE)
+    unlink(file.path(dirname(summary_csv), sprintf("%s_seizure_summary_no_result.csv", plan$subject_code)))
+  }
 
   list(summary = summary, summary_csv = summary_csv, environment = env,
        finished = format(Sys.time(), "%Y-%m-%d %H:%M:%S"))
@@ -386,6 +446,8 @@ ica_sl_aggregate <- function(seizure_results, plan, consensus_method = plan$cfg$
   cfg <- plan$cfg
   if (!ica_sl_blank(consensus_method)) cfg$consensus_method <- as.character(consensus_method)[1]
   if (!cfg$consensus_method %in% c("min", "geometric", "mean")) stop("consensus_method must be min, geometric or mean")
+  # with nothing to combine, the earlier consensus stays
+  if (!any(grepl("^OK", s$status))) return(list(summary = NULL, rds = NA_character_))
   agg <- run_subject_aggregation(s, plan$raw_base, plan$out_base, cfg)
   rds <- ica_sl_consensus_rds(plan)
   ok <- !is.null(agg) && file.exists(rds)
