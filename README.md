@@ -13,6 +13,7 @@ No patient data are included. [`input/README.md`](input/README.md) describes the
 | `localization/` | For each seizure: independent component analysis, component weights from ictal excess power (doubled for directed-h² network leaders), three-layer OpenMEEG head model and sLORETA. For each patient: consensus map, the voxel-wise minimum across seizures |
 | `analysis/` | Distances, outcome models, figures and tables |
 | `brain_views/` | Screenshots of the threeBrain viewers for Supplementary Figure 8 |
+| `rave_module/` | The localization as a module of the RAVE dashboard, packaged as a Docker image ([how to run it](rave_module/README.md)) |
 
 ### 1. Localize the seizures
 

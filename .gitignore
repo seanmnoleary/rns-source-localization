@@ -4,6 +4,7 @@
 !/input/README.md
 !/input/patient_settings_TEMPLATE.R
 /analysis/data/
+/rave_module/ica_sloreta_explorer/shared/
 /analysis/output/
 /analysis/r_library/
 /analysis/localization_*/
@@ -20,6 +21,7 @@
 *.png
 *.tiff
 *.html
+!/rave_module/ica_sloreta_explorer/module-ui.html
 *.rds
 *.RData
 *.h5
