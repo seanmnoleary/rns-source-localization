@@ -1,0 +1,9 @@
+# Only these files are sent to the build, so no data can end up in the image.
+*
+!rave_module
+!localization/ICA_Pipeline.R
+!localization/mne_seeg_pipeline_volume.py
+**/shared
+**/.DS_Store
+**/*.nii*
+**/*.h5
